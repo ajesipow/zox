@@ -6,7 +6,7 @@ const OpCode = chk.OpCode;
 pub fn disassembleChunk(chunk: *Chunk, name: []const u8) void {
     std.debug.print("== {s} ==\n", .{name});
     var offset: usize = 0;
-    while (offset < chunk.count) {
+    while (offset < chunk.items.len) {
         offset = disassembleInstruction(chunk, offset);
     }
 }
@@ -14,7 +14,7 @@ pub fn disassembleChunk(chunk: *Chunk, name: []const u8) void {
 fn disassembleInstruction(chunk: *Chunk, offset: usize) usize {
     std.debug.print("{:0>4}\n", .{offset});
 
-    const instruction = chunk.*.code.?[offset];
+    const instruction = chunk.items[offset];
     const op_code = std.meta.intToEnum(OpCode, instruction) catch {
         std.debug.print("Unknown opcode {d}\n", .{instruction});
         return offset + 1;

@@ -8,9 +8,9 @@ pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
-    var bytecode = Chunk.init();
-    defer bytecode.deinit(allocator);
-    try bytecode.write(@intFromEnum(OpCode.op_return), allocator);
+    var bytecode = std.ArrayList(u8).init(allocator);
+    defer bytecode.deinit();
+    try bytecode.append(@intFromEnum(OpCode.op_return));
 
     debug.disassembleChunk(&bytecode, "test chunk");
 }
