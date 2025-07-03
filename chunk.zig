@@ -43,3 +43,41 @@ pub const Chunk = struct {
         return @as(u8, @intCast(self.constants.items.len)) - 1;
     }
 };
+
+
+test "Adding basic instruction works" {
+    const expect = std.testing.expect;
+    const allocator = std.testing.allocator;
+
+    var bytecode = Chunk.init(allocator);
+    defer bytecode.deinit();
+
+    try bytecode.append(@intFromEnum(OpCode.op_return), 123);
+    try expect(bytecode.code.items.len == 1);
+    try expect(bytecode.code.items[0] == 0);
+    try expect(bytecode.constants.items.len == 0);
+    try expect(bytecode.line_numbers.items.len == 1);
+    try expect(bytecode.line_numbers.items[0] == 123);
+}
+
+test "Adding instruction and constants works" {
+    const expect = std.testing.expect;
+    const allocator = std.testing.allocator;
+
+    var bytecode = Chunk.init(allocator);
+    defer bytecode.deinit();
+
+    const constant_offset = try bytecode.addConstant(1.2);
+    try bytecode.append(@intFromEnum(OpCode.op_constant), 123);
+    try bytecode.append(constant_offset, 123);
+
+    try bytecode.append(@intFromEnum(OpCode.op_return), 123);
+    const expected_code = [_]u8 {1, 0, 0};
+    try expect(std.mem.eql(u8, bytecode.code.items, expected_code[0..]));
+
+    try expect(bytecode.constants.items.len == 1);
+    try expect(bytecode.constants.items[0] == 1.2);
+
+    const expected_line_numbers = [_]u32 {123, 123, 123};
+    try expect(std.mem.eql(u32, bytecode.line_numbers.items, expected_line_numbers[0..]));
+}
