@@ -3,6 +3,8 @@ const chk = @import("chunk.zig");
 const Chunk = chk.Chunk;
 const OpCode = chk.OpCode;
 const val = @import("value.zig");
+const common = @import("common.zig");
+const debug = @import("debug.zig");
 
 const InterpreterError = error{
     compile,
@@ -31,8 +33,13 @@ pub const VM = struct {
     }
 
     pub fn interpret(self: *Self) InterpreterError!void {
+        // Initialise the instruction pointer as it cannot be initialised in `init` in
+        // case the bytecode was modified after `init` was called.
         self.ip = self.chunk.code.items.ptr;
         while (true) {
+            if (comptime common.Debug) {
+                _ = debug.disassembleInstruction(self.chunk, self.ip.? - self.chunk.code.items.ptr);
+            }
             const instruction = self.read_byte();
             const op_code = std.meta.intToEnum(OpCode ,(instruction)) catch |err| {
                 std.debug.print("failed interpreting op_code {d}: {}", .{instruction, err});

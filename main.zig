@@ -18,7 +18,7 @@ pub fn main() !void {
     try bytecode.append(@intFromEnum(OpCode.op_constant), 123);
     try bytecode.append(constant_offset, 123);
     try bytecode.append(@intFromEnum(OpCode.op_return), 123);
-    debug.disassembleChunk(&bytecode, "test chunk");
+    // debug.disassembleChunk(&bytecode, "test chunk");
 
     try vm.interpret();
 

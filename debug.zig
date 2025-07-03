@@ -12,7 +12,7 @@ pub fn disassembleChunk(chunk: *Chunk, name: []const u8) void {
     }
 }
 
-fn disassembleInstruction(chunk: *Chunk, offset: usize) usize {
+pub fn disassembleInstruction(chunk: *Chunk, offset: usize) usize {
     std.debug.print("{:0>4} ", .{offset});
 
     if (offset > 0 and chunk.line_numbers.items[offset] == chunk.line_numbers.items[offset - 1] ) {
