@@ -45,7 +45,7 @@ pub const Chunk = struct {
 };
 
 
-test "Adding basic instruction works" {
+test "adding basic instruction works" {
     const expect = std.testing.expect;
     const allocator = std.testing.allocator;
 
@@ -60,7 +60,7 @@ test "Adding basic instruction works" {
     try expect(bytecode.line_numbers.items[0] == 123);
 }
 
-test "Adding instruction and constants works" {
+test "adding multiple instructions and constants works" {
     const expect = std.testing.expect;
     const allocator = std.testing.allocator;
 
