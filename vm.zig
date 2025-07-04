@@ -16,7 +16,7 @@ pub const VM = struct {
     // The instruction pointer to keep track of which instruction to execute next
     ip: ?[*]const u8 = null,
     stack: [stackMax]Value,
-    // Stack pointer, pointing **past** the last element
+    // Index into the stack, pointing **past** the last element
     stack_top: u8,
 
     const Self = @This();
