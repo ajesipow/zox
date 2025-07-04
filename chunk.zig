@@ -44,7 +44,6 @@ pub const Chunk = struct {
     }
 };
 
-
 test "adding basic instruction works" {
     const expect = std.testing.expect;
     const allocator = std.testing.allocator;
@@ -72,12 +71,12 @@ test "adding multiple instructions and constants works" {
     try bytecode.append(constant_offset, 123);
 
     try bytecode.append(@intFromEnum(OpCode.op_return), 123);
-    const expected_code = [_]u8 {1, 0, 0};
+    const expected_code = [_]u8{ 1, 0, 0 };
     try expect(std.mem.eql(u8, bytecode.code.items, expected_code[0..]));
 
     try expect(bytecode.constants.items.len == 1);
     try expect(bytecode.constants.items[0] == 1.2);
 
-    const expected_line_numbers = [_]u32 {123, 123, 123};
+    const expected_line_numbers = [_]u32{ 123, 123, 123 };
     try expect(std.mem.eql(u32, bytecode.line_numbers.items, expected_line_numbers[0..]));
 }

@@ -21,5 +21,4 @@ pub fn main() !void {
     // debug.disassembleChunk(&bytecode, "test chunk");
 
     try vm.interpret(bytecode);
-
 }

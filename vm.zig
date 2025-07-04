@@ -7,10 +7,7 @@ const Value = val.Value;
 const common = @import("common.zig");
 const debug = @import("debug.zig");
 
-const InterpreterError = error{
-    compile,
-    runtime
-};
+const InterpreterError = error{ compile, runtime };
 
 const stackMax = 256;
 
@@ -26,7 +23,7 @@ pub const VM = struct {
 
     pub fn init() Self {
         const stack = [_]Value{0} ** stackMax;
-        return Self {
+        return Self{
             .stack = stack,
             .stack_top = 0,
         };
@@ -48,8 +45,8 @@ pub const VM = struct {
                 _ = debug.disassembleInstruction(&chunk, self.ip.? - chunk.code.items.ptr);
             }
             const instruction = self.read_byte();
-            const op_code = std.meta.intToEnum(OpCode ,(instruction)) catch |err| {
-                std.debug.print("failed interpreting op_code {d}: {}", .{instruction, err});
+            const op_code = std.meta.intToEnum(OpCode, (instruction)) catch |err| {
+                std.debug.print("failed interpreting op_code {d}: {}", .{ instruction, err });
                 return InterpreterError.runtime;
             };
             switch (op_code) {
@@ -61,8 +58,7 @@ pub const VM = struct {
                     const constant: val.Value = chunk.constants.items[constant_ref];
                     val.printValue(constant);
                     std.debug.print("\n", .{});
-                    break;
-                }
+                },
             }
         }
     }
@@ -77,5 +73,3 @@ pub const VM = struct {
         return self.stack[self.stack_top];
     }
 };
-
-

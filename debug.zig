@@ -15,7 +15,7 @@ pub fn disassembleChunk(chunk: *const Chunk, name: []const u8) void {
 pub fn disassembleInstruction(chunk: *const Chunk, offset: usize) usize {
     std.debug.print("{:0>4} ", .{offset});
 
-    if (offset > 0 and chunk.line_numbers.items[offset] == chunk.line_numbers.items[offset - 1] ) {
+    if (offset > 0 and chunk.line_numbers.items[offset] == chunk.line_numbers.items[offset - 1]) {
         // To make output easier to parse visually for multiple instructions from the same
         // line in the source code.
         std.debug.print("   | ", .{});
