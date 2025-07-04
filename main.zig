@@ -12,7 +12,7 @@ pub fn main() !void {
     var bytecode = Chunk.init(allocator);
     defer bytecode.deinit();
 
-    var vm = virtual.VM.init(&bytecode);
+    var vm = virtual.VM.init();
 
     const constant_offset = try bytecode.addConstant(1.2);
     try bytecode.append(@intFromEnum(OpCode.op_constant), 123);
@@ -20,6 +20,6 @@ pub fn main() !void {
     try bytecode.append(@intFromEnum(OpCode.op_return), 123);
     // debug.disassembleChunk(&bytecode, "test chunk");
 
-    try vm.interpret();
+    try vm.interpret(bytecode);
 
 }

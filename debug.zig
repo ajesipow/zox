@@ -4,7 +4,7 @@ const value = @import("value.zig");
 const Chunk = chk.Chunk;
 const OpCode = chk.OpCode;
 
-pub fn disassembleChunk(chunk: *Chunk, name: []const u8) void {
+pub fn disassembleChunk(chunk: *const Chunk, name: []const u8) void {
     std.debug.print("== {s} ==\n", .{name});
     var offset: usize = 0;
     while (offset < chunk.code.items.len) {
@@ -12,7 +12,7 @@ pub fn disassembleChunk(chunk: *Chunk, name: []const u8) void {
     }
 }
 
-pub fn disassembleInstruction(chunk: *Chunk, offset: usize) usize {
+pub fn disassembleInstruction(chunk: *const Chunk, offset: usize) usize {
     std.debug.print("{:0>4} ", .{offset});
 
     if (offset > 0 and chunk.line_numbers.items[offset] == chunk.line_numbers.items[offset - 1] ) {
@@ -47,7 +47,7 @@ fn simpleInstruction(name: []const u8, offset: usize) usize {
 
 /// Handle a constant instruction.
 /// Returns the offset for the next instruction.
-fn constantInstruction(name: []const u8, chunk: *Chunk, offset: usize) usize {
+fn constantInstruction(name: []const u8, chunk: *const Chunk, offset: usize) usize {
     // The reference to the constant follows directly the current instruction
     const constant_reference = chunk.code.items[offset + 1];
     std.debug.print("{s: <16} {d} '", .{ name, constant_reference });
