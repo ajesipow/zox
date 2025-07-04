@@ -32,8 +32,11 @@ pub fn disassembleInstruction(chunk: *const Chunk, offset: usize) usize {
         OpCode.op_return => {
             return simpleInstruction("OP_RETURN", offset);
         },
-        OpCode.op_constant => {
+        OpCode.constant => {
             return constantInstruction("OP_CONSTANT", chunk, offset);
+        },
+        OpCode.negate => {
+            return simpleInstruction("OP_NEGATE", offset);
         },
     }
 }

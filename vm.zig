@@ -69,12 +69,17 @@ pub const VM = struct {
                     std.debug.print("\n", .{});
                     return;
                 },
-                OpCode.op_constant => {
+                OpCode.constant => {
                     const constant_ref = self.read_byte();
                     const constant: val.Value = chunk.constants.items[constant_ref];
                     try self.push(constant);
                     val.printValue(constant);
                     std.debug.print("\n", .{});
+                },
+                OpCode.negate => {
+                    if (self.pop()) |value| {
+                        try self.push(-value);
+                    }
                 },
             }
         }

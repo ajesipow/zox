@@ -15,8 +15,11 @@ pub fn main() !void {
     var vm = virtual.VM.init();
 
     const constant_offset = try bytecode.addConstant(1.2);
-    try bytecode.append(@intFromEnum(OpCode.op_constant), 123);
+    try bytecode.append(@intFromEnum(OpCode.constant), 123);
     try bytecode.append(constant_offset, 123);
+
+    try bytecode.append(@intFromEnum(OpCode.negate), 123);
+
     try bytecode.append(@intFromEnum(OpCode.op_return), 123);
     // debug.disassembleChunk(&bytecode, "test chunk");
 

@@ -3,7 +3,7 @@ const memory = @import("memory.zig");
 const value = @import("value.zig");
 const Allocator = std.mem.Allocator;
 
-pub const OpCode = enum(u8) { op_return, op_constant };
+pub const OpCode = enum(u8) { op_return, constant, negate };
 
 /// A bytecode sequence.
 /// Initialize with `init`.
@@ -67,7 +67,7 @@ test "adding multiple instructions and constants works" {
     defer bytecode.deinit();
 
     const constant_offset = try bytecode.addConstant(1.2);
-    try bytecode.append(@intFromEnum(OpCode.op_constant), 123);
+    try bytecode.append(@intFromEnum(OpCode.constant), 123);
     try bytecode.append(constant_offset, 123);
 
     try bytecode.append(@intFromEnum(OpCode.op_return), 123);
