@@ -1,5 +1,4 @@
 const std = @import("std");
-const memory = @import("memory.zig");
 const value = @import("value.zig");
 const Allocator = std.mem.Allocator;
 
