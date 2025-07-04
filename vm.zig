@@ -7,7 +7,9 @@ const Value = val.Value;
 const common = @import("common.zig");
 const debug = @import("debug.zig");
 
-const InterpreterError = error{ compile, runtime };
+const InterpreterError = CompileError || RunTimeError;
+const CompileError = error{};
+const RunTimeError = error{ stack_overflow, unknown_opcode };
 
 const stackMax = 256;
 
@@ -16,7 +18,8 @@ pub const VM = struct {
     // The instruction pointer to keep track of which instruction to execute next
     ip: ?[*]const u8 = null,
     stack: [stackMax]Value,
-    // Index into the stack, pointing **past** the last element
+    // Index into the stack, pointing **past** the last element.
+    // Not using a pointer to `stack` as that would be invalid if `Self` is moved.
     stack_top: u8,
 
     const Self = @This();
@@ -42,20 +45,34 @@ pub const VM = struct {
         self.ip = chunk.code.items.ptr;
         while (true) {
             if (comptime common.Debug) {
+                // Show the current contents of the stack
+                std.debug.print("        ", .{});
+                for (self.stack, 0..) |value, idx| {
+                    if (idx >= self.stack_top) {
+                        break;
+                    }
+                    std.debug.print("[ ", .{});
+                    val.printValue(value);
+                    std.debug.print(" ]", .{});
+                }
+                std.debug.print("\n", .{});
                 _ = debug.disassembleInstruction(&chunk, self.ip.? - chunk.code.items.ptr);
             }
             const instruction = self.read_byte();
             const op_code = std.meta.intToEnum(OpCode, (instruction)) catch |err| {
                 std.debug.print("failed interpreting op_code {d}: {}", .{ instruction, err });
-                return InterpreterError.runtime;
+                return RunTimeError.unknown_opcode;
             };
             switch (op_code) {
                 OpCode.op_return => {
+                    val.printValue(self.pop());
+                    std.debug.print("\n", .{});
                     return;
                 },
                 OpCode.op_constant => {
                     const constant_ref = self.read_byte();
                     const constant: val.Value = chunk.constants.items[constant_ref];
+                    try self.push(constant);
                     val.printValue(constant);
                     std.debug.print("\n", .{});
                 },
@@ -63,12 +80,18 @@ pub const VM = struct {
         }
     }
 
-    pub fn push(self: *Self, value: Value) void {
+    pub fn push(self: *Self, value: Value) RunTimeError!void {
+        if (self.stack_top == stackMax) {
+            return RunTimeError.stack_overflow;
+        }
         self.stack[self.stack_top] = value;
         self.stack_top += 1;
     }
 
-    pub fn pop(self: *Self) Value {
+    pub fn pop(self: *Self) ?Value {
+        if (self.stack_top == 0) {
+            return null;
+        }
         self.stack_top -= 1;
         return self.stack[self.stack_top];
     }

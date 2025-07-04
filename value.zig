@@ -4,6 +4,6 @@ pub const Value = f64;
 
 pub const ValueArray = std.ArrayList(Value);
 
-pub fn printValue(value: Value) void {
-    std.debug.print("{}", .{value});
+pub fn printValue(value: ?Value) void {
+    std.debug.print("{any}", .{value});
 }
