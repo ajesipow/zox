@@ -2,7 +2,7 @@ const std = @import("std");
 const value = @import("value.zig");
 const Allocator = std.mem.Allocator;
 
-pub const OpCode = enum(u8) { op_return, constant, negate };
+pub const OpCode = enum(u8) { op_return, constant, negate, add, subtract, multiply, divide };
 
 /// A bytecode sequence.
 /// Initialize with `init`.

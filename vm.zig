@@ -9,7 +9,7 @@ const debug = @import("debug.zig");
 
 const InterpreterError = CompileError || RunTimeError;
 const CompileError = error{};
-const RunTimeError = error{ stack_overflow, unknown_opcode };
+const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow };
 
 const stackMax = 256;
 
@@ -61,7 +61,7 @@ pub const VM = struct {
             const instruction = self.read_byte();
             const op_code = std.meta.intToEnum(OpCode, (instruction)) catch |err| {
                 std.debug.print("failed interpreting op_code {d}: {}", .{ instruction, err });
-                return RunTimeError.unknown_opcode;
+                return RunTimeError.Unknown_opcode;
             };
             switch (op_code) {
                 OpCode.op_return => {
@@ -81,13 +81,38 @@ pub const VM = struct {
                         try self.push(-value);
                     }
                 },
+                OpCode.add => {
+                    const lhs, const rhs = self.binary_operands();
+                    try self.push(lhs + rhs);
+                },
+                OpCode.subtract => {
+                    const lhs, const rhs = self.binary_operands();
+                    try self.push(lhs - rhs);
+                },
+                OpCode.multiply => {
+                    const lhs, const rhs = self.binary_operands();
+                    try self.push(lhs * rhs);
+                },
+                OpCode.divide => {
+                    const lhs, const rhs = self.binary_operands();
+                    try self.push(lhs / rhs);
+                },
             }
         }
     }
 
+    fn binary_operands(self: *Self) struct { Value, Value } {
+        // The order of `pop()`s matters.
+        // When operands themselves are calculated, the left one gets pushed onto the
+        // stack first and therefore the right one is on top.
+        const rhs = self.pop().?;
+        const lhs = self.pop().?;
+        return .{ lhs, rhs };
+    }
+
     pub fn push(self: *Self, value: Value) RunTimeError!void {
         if (self.stack_top == stackMax) {
-            return RunTimeError.stack_overflow;
+            return RunTimeError.Stack_overflow;
         }
         self.stack[self.stack_top] = value;
         self.stack_top += 1;

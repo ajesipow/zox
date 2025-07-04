@@ -18,6 +18,18 @@ pub fn main() !void {
     try bytecode.append(@intFromEnum(OpCode.constant), 123);
     try bytecode.append(constant_offset, 123);
 
+    const constant_offset_2 = try bytecode.addConstant(3.4);
+    try bytecode.append(@intFromEnum(OpCode.constant), 123);
+    try bytecode.append(constant_offset_2, 123);
+
+    try bytecode.append(@intFromEnum(OpCode.add), 123);
+
+    const constant_offset_3 = try bytecode.addConstant(5.6);
+    try bytecode.append(@intFromEnum(OpCode.constant), 123);
+    try bytecode.append(constant_offset_3, 123);
+
+    try bytecode.append(@intFromEnum(OpCode.divide), 123);
+
     try bytecode.append(@intFromEnum(OpCode.negate), 123);
 
     try bytecode.append(@intFromEnum(OpCode.op_return), 123);

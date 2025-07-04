@@ -38,6 +38,18 @@ pub fn disassembleInstruction(chunk: *const Chunk, offset: usize) usize {
         OpCode.negate => {
             return simpleInstruction("OP_NEGATE", offset);
         },
+        OpCode.add => {
+            return simpleInstruction("OP_ADD", offset);
+        },
+        OpCode.subtract => {
+            return simpleInstruction("OP_SUBTRACT", offset);
+        },
+        OpCode.multiply => {
+            return simpleInstruction("OP_MULTIPLY", offset);
+        },
+        OpCode.divide => {
+            return simpleInstruction("OP_DIVIDE", offset);
+        },
     }
 }
 
