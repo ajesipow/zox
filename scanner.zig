@@ -78,14 +78,15 @@ pub const Scanner = struct {
     pub fn scanToken(self: *Self) ScannigError!Token {
         self.skipWhitespace();
         self.start = self.current;
+        if (self.isAtEnd()) return self.makeToken(TokenType._eof);
         const c = self.advance();
         if (Self.isDigit(c)) return self.number();
         if (Self.isAlpha(c)) return self.identifier();
         switch (c) {
             '(' => return self.makeToken(.left_paren),
             ')' => return self.makeToken(.right_paren),
-            '{' => return self.makeToken(.left_paren),
-            '}' => return self.makeToken(.right_paren),
+            '{' => return self.makeToken(.left_brace),
+            '}' => return self.makeToken(.right_brace),
             ';' => return self.makeToken(.semicolon),
             ',' => return self.makeToken(.comma),
             '.' => return self.makeToken(.dot),
@@ -114,9 +115,6 @@ pub const Scanner = struct {
             },
             else => return ScannigError.UnexpectedCharacter,
         }
-
-        if (self.isAtEnd()) return self.makeToken(TokenType._eof);
-        return .UnexpectedCharacter;
     }
 
     fn makeToken(self: *Self, kind: TokenType) Token {
@@ -173,12 +171,10 @@ pub const Scanner = struct {
             switch (c) {
                 ' ', '\r', '\t' => {
                     _ = self.advance();
-                    break;
                 },
                 '\n' => {
                     self.line += 1;
                     _ = self.advance();
-                    break;
                 },
                 '/' => {
                     if (self.peekNext() == '/') {
@@ -189,7 +185,6 @@ pub const Scanner = struct {
                     } else {
                         return;
                     }
-                    break;
                 },
                 else => return,
             }
@@ -296,6 +291,108 @@ test "keywords are recognised" {
     for (sources) |value| {
         const source, const expected = value;
         var scanner = Scanner.init(source);
+        const token = try scanner.scanToken();
+        try std.testing.expect(token.type == expected);
+    }
+}
+
+test "single character tokens are recognised" {
+    const sources = [_]struct { [:0]const u8, TokenType }{
+        .{ "(", .left_paren },
+        .{ ")", .right_paren },
+        .{ "{", .left_brace },
+        .{ "}", .right_brace },
+        .{ ",", .comma },
+        .{ ".", .dot },
+        .{ "-", .minus },
+        .{ "+", .plus },
+        .{ ";", .semicolon },
+        .{ "/", .slash },
+        .{ "*", .star },
+    };
+
+    for (sources) |value| {
+        const source, const expected = value;
+        var scanner = Scanner.init(source);
+        const token = try scanner.scanToken();
+        try std.testing.expect(token.type == expected);
+    }
+}
+
+test "one or two character tokens are recognised" {
+    const sources = [_]struct { [:0]const u8, TokenType }{
+        .{ "!", .bang },
+        .{ "!=", .bang_equal },
+        .{ "=", .equal },
+        .{ "==", .equal_equal },
+        .{ ">", .greater },
+        .{ ">=", .greater_equal },
+        .{ "<", .less },
+        .{ "<=", .less_equal },
+    };
+
+    for (sources) |value| {
+        const source, const expected = value;
+        var scanner = Scanner.init(source);
+        const token = try scanner.scanToken();
+        try std.testing.expect(token.type == expected);
+    }
+}
+
+test "literal tokens are recognised" {
+    const sources = [_]struct { [:0]const u8, TokenType }{
+        .{ "abc", .identifier },
+        .{ "_abc", .identifier },
+        .{ "_abc123", .identifier },
+        .{ "_abc_123", .identifier },
+        .{ "1", .number },
+        .{ "123", .number },
+        .{ "\"123\"", .string },
+        .{ "\"123 abc\"", .string },
+    };
+
+    for (sources) |value| {
+        const source, const expected = value;
+        var scanner = Scanner.init(source);
+        const token = try scanner.scanToken();
+        try std.testing.expect(token.type == expected);
+    }
+}
+
+test "whitespaces are skipped" {
+    const sources = [_]struct { [:0]const u8, TokenType }{
+        .{ "    and", ._and },
+        .{ "\t\t\r  and", ._and },
+        .{ "  \n and", ._and },
+    };
+
+    for (sources) |value| {
+        const source, const expected = value;
+        var scanner = Scanner.init(source);
+        const token = try scanner.scanToken();
+        try std.testing.expect(token.type == expected);
+    }
+}
+
+test "comments are ignored" {
+    const sources = [_]struct { [:0]const u8, TokenType }{
+        .{ "// some comment \n    and", ._and },
+        .{ "// some comment \n // more comments \n    and", ._and },
+    };
+
+    for (sources) |value| {
+        const source, const expected = value;
+        var scanner = Scanner.init(source);
+        const token = try scanner.scanToken();
+        try std.testing.expect(token.type == expected);
+    }
+}
+
+test "multiple tokens" {
+    const source = "var abc = 0;\n print abc;";
+    const expected_tokens = [_]TokenType{ ._var, .identifier, .equal, .number, .semicolon, ._print, .identifier, .semicolon, ._eof };
+    var scanner = Scanner.init(source);
+    for (expected_tokens) |expected| {
         const token = try scanner.scanToken();
         try std.testing.expect(token.type == expected);
     }
