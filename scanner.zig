@@ -2,7 +2,8 @@ const std = @import("std");
 
 pub const ScannigError = error{UnexpectedCharacter};
 
-pub const TokenType = enum {
+/// The kind of Token.
+pub const TokenType = enum(u6) {
     // Single-character tokens
     left_paren,
     right_paren,
@@ -54,7 +55,7 @@ pub const Token = struct {
     type: TokenType,
     start: [*:0]const u8,
     length: usize,
-    line: usize,
+    line: u32,
 };
 
 pub const Scanner = struct {
@@ -146,7 +147,7 @@ pub const Scanner = struct {
         return self.current[1];
     }
 
-    fn advance(self: *Self) u8 {
+    pub fn advance(self: *Self) u8 {
         const c = self.current[0];
         self.current += 1;
         return c;

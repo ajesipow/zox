@@ -1,0 +1,260 @@
+const std = @import("std");
+const val = @import("value.zig");
+const Value = val.Value;
+const scn = @import("scanner.zig");
+const chk = @import("chunk.zig");
+const common = @import("common.zig");
+const debug = @import("debug.zig");
+const Chunk = chk.Chunk;
+const ChunkError = chk.ChunkError;
+const OpCode = chk.OpCode;
+const Token = scn.Token;
+const TokenType = scn.TokenType;
+const Scanner = scn.Scanner;
+
+// TODO
+pub const CompileError = ChunkError || error{ todo, UnknownPrecedence, ExpectExpression, CannotEmitByte, InvalidCharacter, OutOfMemory };
+
+pub fn compile(source: [*:0]const u8, chunk: *Chunk) !void {
+    var parser = Parser.init(source, chunk);
+    parser.advance();
+    try parser.expression();
+    parser.consume(._eof, "Expect end of expression");
+    try parser.endCompiler();
+    if (parser.hadError) {
+        return CompileError.todo;
+    }
+}
+
+const Parser = struct {
+    scanner: Scanner,
+    compiling_chunk: *Chunk,
+    current: ?Token = null,
+    previous: ?Token = null,
+    hadError: bool = false,
+    // TODO panic mode?, reset on synchronization point (p.310)
+
+    const Self = @This();
+
+    fn init(source: [*:0]const u8, chunk: *Chunk) Self {
+        const scanner = scn.Scanner.init(source);
+        return Self{
+            .scanner = scanner,
+            .compiling_chunk = chunk,
+        };
+    }
+
+    fn advance(self: *Self) void {
+        self.previous = self.current;
+
+        while (true) {
+            if (self.scanner.scanToken()) |token| {
+                self.current = token;
+                break;
+            } else |_| {
+                self.errorAtCurrent(self.current.?.start[0..self.current.?.length]);
+            }
+        }
+    }
+
+    fn consume(self: *Self, token_type: TokenType, message: []const u8) void {
+        if (self.current.?.type == token_type) {
+            self.advance();
+            return;
+        }
+        self.errorAtCurrent(message);
+    }
+
+    fn emitByte(self: *Self, byte: u8) CompileError!void {
+        self.compiling_chunk.append(byte, self.previous.?.line) catch |err| {
+            std.debug.print("{}", .{err});
+            return CompileError.CannotEmitByte;
+        };
+    }
+
+    fn emitBytes(self: *Self, byte_1: u8, byte_2: u8) CompileError!void {
+        try self.emitByte(byte_1);
+        try self.emitByte(byte_2);
+    }
+
+    fn endCompiler(self: *Self) !void {
+        try self.emitReturn();
+        if (comptime common.Debug) {
+            if (!self.hadError) {
+                debug.disassembleChunk(self.compiling_chunk, "code");
+            }
+        }
+    }
+
+    fn number(self: *Self) CompileError!void {
+        const value = try std.fmt.parseFloat(f64, self.previous.?.start[0..self.previous.?.length]);
+        try self.emitConstant(value);
+    }
+
+    fn emitConstant(self: *Self, constant: Value) CompileError!void {
+        try self.emitBytes(@intFromEnum(OpCode.constant), try self.makeConstant(constant));
+    }
+
+    fn makeConstant(self: *Self, value: Value) CompileError!u8 {
+        return try self.compiling_chunk.addConstant(value);
+    }
+
+    fn emitReturn(self: *Self) !void {
+        try self.emitByte(@intFromEnum(OpCode.op_return));
+    }
+
+    fn grouping(self: *Self) CompileError!void {
+        try self.expression();
+        self.consume(.right_paren, "Expect ')' after expression");
+    }
+
+    fn unary(self: *Self) CompileError!void {
+        const operator_type = self.previous.?.type;
+
+        // Compile the operand
+        try self.parsePrecedence(.unary);
+        switch (operator_type) {
+            .minus => try self.emitByte(@intFromEnum(OpCode.negate)),
+            else => unreachable,
+        }
+    }
+
+    fn binary(self: *Self) CompileError!void {
+        const operator_type = self.previous.?.type;
+        const rule = ParseRule.getRule(operator_type);
+        const rule_precedence = @intFromEnum(rule.precedence);
+        const precedence = std.meta.intToEnum(Precedence, (rule_precedence + 1)) catch |err| {
+            std.debug.print("failed interpreting precedence {d}: {}", .{ rule_precedence + 1, err });
+            return CompileError.UnknownPrecedence;
+        };
+        try self.parsePrecedence(precedence);
+        switch (operator_type) {
+            .plus => try self.emitByte(@intFromEnum(OpCode.add)),
+            .minus => try self.emitByte(@intFromEnum(OpCode.subtract)),
+            .star => try self.emitByte(@intFromEnum(OpCode.multiply)),
+            .slash => try self.emitByte(@intFromEnum(OpCode.divide)),
+            else => unreachable,
+        }
+    }
+
+    fn parsePrecedence(self: *Self, precedence: Precedence) !void {
+        self.advance();
+        const rule = ParseRule.getRule(self.previous.?.type);
+        const prefix_rule = rule.prefix orelse return CompileError.ExpectExpression;
+        try prefix_rule(self);
+
+        while (@intFromEnum(precedence) <= @intFromEnum(ParseRule.getRule(self.current.?.type).precedence)) {
+            self.advance();
+            const infix_rule = ParseRule.getRule(self.previous.?.type).infix orelse return CompileError.ExpectExpression;
+            try infix_rule(self);
+        }
+    }
+
+    fn expression(self: *Self) !void {
+        try self.parsePrecedence(.assignment);
+    }
+
+    fn errorAtCurrent(self: *Self, message: []const u8) void {
+        self.errorAt(&self.current.?, message);
+    }
+
+    fn reportError(self: *Self, message: []const u8) void {
+        self.errorAt(self.previous.?, message);
+    }
+
+    fn errorAt(self: *Self, token: *Token, message: []const u8) void {
+        std.debug.print("[line {d}] Error", .{token.line});
+
+        if (token.type == ._eof) {
+            std.debug.print(" at end", .{});
+        } else if (token.type == ._error) {
+            // Nothing
+        } else {
+            std.debug.print(" at '{s}'", .{token.start[0..token.length]});
+        }
+
+        std.debug.print(": '{s}'\n", .{message});
+        self.hadError = true;
+    }
+};
+
+/// Precedence levels from lowest to highest
+const Precedence = enum {
+    none,
+    assignment, // =
+    _or, // or
+    _and, // and
+    equality, // == !=
+    comparison, // < > <= >=
+    term, // + -
+    factor, // * /
+    unary, // ! -
+    call, // . ()
+    primary,
+};
+
+/// Represents a single row in the parser table
+const ParseRule = struct {
+    /// The function to compile a prefix expression starting with a token of that type
+    prefix: ?ParseFn = null,
+    /// The function to compile an infix expression whose left operand is followed by
+    /// a token of that type
+    infix: ?ParseFn = null,
+    /// The precedence of an infix expression that uses that token as an operator
+    precedence: Precedence = .none,
+
+    const Self = @This();
+
+    /// Get a parse rule by `TokenType`.
+    fn getRule(token_type: TokenType) Self {
+        // Gets the rule at the index corresponding to the ordinal value of `token_type`.
+        // `buildRules` ensures they are set correctly.
+        return rules[@intFromEnum(token_type)];
+    }
+};
+
+const ParseFn = *const fn (*Parser) CompileError!void;
+
+/// The parse rules. Indexes correspond to the ordinal values of `TokenType`.
+const rules: [std.meta.fields(TokenType).len]ParseRule = buildRules();
+
+/// Builds the parse rules so that the ordinal value of `TokenType` corresponds to its index in returned array.
+fn buildRules() [std.meta.fields(TokenType).len]ParseRule {
+    var table: [std.meta.fields(TokenType).len]ParseRule = undefined;
+
+    // Defaults
+    for (&table) |*rule| {
+        rule.* = ParseRule{
+            .prefix = null,
+            .infix = null,
+            .precedence = .none,
+        };
+    }
+
+    // Non-defaults
+    table[@intFromEnum(TokenType.left_paren)] = ParseRule{
+        .prefix = Parser.grouping,
+    };
+    table[@intFromEnum(TokenType.minus)] = ParseRule{
+        .prefix = Parser.unary,
+        .infix = Parser.binary,
+        .precedence = .term,
+    };
+    table[@intFromEnum(TokenType.plus)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .term,
+    };
+    table[@intFromEnum(TokenType.slash)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .factor,
+    };
+    table[@intFromEnum(TokenType.star)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .factor,
+    };
+    table[@intFromEnum(TokenType.number)] = ParseRule{
+        .prefix = Parser.number,
+    };
+
+    return table;
+}

@@ -2,38 +2,59 @@ const std = @import("std");
 const chunk = @import("chunk.zig");
 const debug = @import("debug.zig");
 const virtual = @import("vm.zig");
+const Allocator = std.mem.Allocator;
 const Chunk = chunk.Chunk;
 const OpCode = chunk.OpCode;
 
+// TODOs
+// 1. use log instead of std.debug.print
+// 2. More comments
+// 3. Tests
+// 4. linting: ensure enum fields conform
+// 5. Proper / better error handling
+
 pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    defer _ = gpa.deinit();
-    const allocator = gpa.allocator();
-    var bytecode = Chunk.init(allocator);
-    defer bytecode.deinit();
+    const args = std.os.argv;
+    if (args.len > 2) {
+        const stderr = std.io.getStdErr().writer();
+        try stderr.print("Usage: zox [path]\n", .{});
+        return;
+    }
 
-    var vm = virtual.VM.init();
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer _ = arena.deinit();
+    const allocator = arena.allocator();
+    var vm = virtual.VM.init(allocator);
 
-    const constant_offset = try bytecode.addConstant(1.2);
-    try bytecode.append(@intFromEnum(OpCode.constant), 123);
-    try bytecode.append(constant_offset, 123);
+    if (args.len == 1) {
+        try repl(&vm);
+    } else if (args.len == 2) {
+        try runFile(args[1], allocator, &vm);
+    }
+}
 
-    const constant_offset_2 = try bytecode.addConstant(3.4);
-    try bytecode.append(@intFromEnum(OpCode.constant), 123);
-    try bytecode.append(constant_offset_2, 123);
+/// For interacting with the interpreter via a repl.
+fn repl(vm: *virtual.VM) !void {
+    var line: [1024]u8 = undefined;
+    const stdout = std.io.getStdOut().writer();
+    const stdin = std.io.getStdIn().reader();
 
-    try bytecode.append(@intFromEnum(OpCode.add), 123);
+    while (true) {
+        try stdout.print("> ", .{});
+        const bytes_read = try stdin.readUntilDelimiterOrEof(&line, '\n');
+        if (bytes_read) |input| {
+            // Need to add a '0' sentinel
+            line[input.len] = 0;
+            try vm.interpret(line[0..input.len :0].ptr);
+        } else {
+            break;
+        }
+    }
+}
 
-    const constant_offset_3 = try bytecode.addConstant(5.6);
-    try bytecode.append(@intFromEnum(OpCode.constant), 123);
-    try bytecode.append(constant_offset_3, 123);
-
-    try bytecode.append(@intFromEnum(OpCode.divide), 123);
-
-    try bytecode.append(@intFromEnum(OpCode.negate), 123);
-
-    try bytecode.append(@intFromEnum(OpCode.op_return), 123);
-    // debug.disassembleChunk(&bytecode, "test chunk");
-
-    try vm.interpret(bytecode);
+fn runFile(path: [*:0]const u8, allocator: Allocator, vm: *virtual.VM) !void {
+    const file = try std.fs.openFileAbsoluteZ(path, .{ .mode = .read_only });
+    defer file.close();
+    const source = try std.fs.File.readToEndAllocOptions(file, allocator, 1024 * 1024, null, .of(u8), 0);
+    try vm.interpret(source);
 }

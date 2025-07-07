@@ -6,15 +6,18 @@ const val = @import("value.zig");
 const Value = val.Value;
 const common = @import("common.zig");
 const debug = @import("debug.zig");
+const compiler = @import("compiler.zig");
+const Allocator = std.mem.Allocator;
 
-const InterpreterError = CompileError || RunTimeError;
-const CompileError = error{};
-const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow };
+pub const InterpreterError = compiler.CompileError || RunTimeError;
+pub const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow };
 
 const stackMax = 256;
 
 /// A virtual machine that can execute bytecode
 pub const VM = struct {
+    allocator: Allocator,
+    chunk: ?Chunk = null,
     // The instruction pointer to keep track of which instruction to execute next
     ip: ?[*]const u8 = null,
     stack: [stackMax]Value,
@@ -24,25 +27,37 @@ pub const VM = struct {
 
     const Self = @This();
 
-    pub fn init() Self {
+    pub fn init(allocator: Allocator) Self {
         const stack = [_]Value{0} ** stackMax;
         return Self{
+            .allocator = allocator,
             .stack = stack,
             .stack_top = 0,
         };
     }
 
+    /// Reads the next byte from the bytecode
     fn read_byte(self: *Self) u8 {
         const instruction = self.ip.?[0];
         self.ip.? += 1;
         return instruction;
     }
 
+    pub fn interpret(self: *Self, source: [*:0]const u8) !void {
+        // TODO: may need to move chunk into compiler.compile and return it from there
+        var chunk = Chunk.init(self.allocator);
+        defer chunk.deinit();
+
+        try compiler.compile(source, &chunk);
+
+        self.chunk = chunk;
+        self.ip = self.chunk.?.code.items.ptr;
+
+        return self.run();
+    }
+
     /// Interpret the bytecode
-    pub fn interpret(self: *Self, chunk: Chunk) InterpreterError!void {
-        // Initialise the instruction pointer as it cannot be initialised in `init` in
-        // case the bytecode was modified after `init` was called.
-        self.ip = chunk.code.items.ptr;
+    fn run(self: *Self) InterpreterError!void {
         while (true) {
             if (comptime common.Debug) {
                 // Show the current contents of the stack
@@ -56,7 +71,7 @@ pub const VM = struct {
                     std.debug.print(" ]", .{});
                 }
                 std.debug.print("\n", .{});
-                _ = debug.disassembleInstruction(&chunk, self.ip.? - chunk.code.items.ptr);
+                _ = debug.disassembleInstruction(&self.chunk.?, self.ip.? - self.chunk.?.code.items.ptr);
             }
             const instruction = self.read_byte();
             const op_code = std.meta.intToEnum(OpCode, (instruction)) catch |err| {
@@ -71,7 +86,7 @@ pub const VM = struct {
                 },
                 OpCode.constant => {
                     const constant_ref = self.read_byte();
-                    const constant: val.Value = chunk.constants.items[constant_ref];
+                    const constant: val.Value = self.chunk.?.constants.items[constant_ref];
                     try self.push(constant);
                     val.printValue(constant);
                     std.debug.print("\n", .{});
@@ -110,7 +125,8 @@ pub const VM = struct {
         return .{ lhs, rhs };
     }
 
-    pub fn push(self: *Self, value: Value) RunTimeError!void {
+    /// Push a value onto the stack. Errors on stack overflow.
+    fn push(self: *Self, value: Value) RunTimeError!void {
         if (self.stack_top == stackMax) {
             return RunTimeError.Stack_overflow;
         }
@@ -118,7 +134,8 @@ pub const VM = struct {
         self.stack_top += 1;
     }
 
-    pub fn pop(self: *Self) ?Value {
+    /// Pop a value from the stack.
+    fn pop(self: *Self) ?Value {
         if (self.stack_top == 0) {
             return null;
         }

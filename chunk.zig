@@ -4,6 +4,8 @@ const Allocator = std.mem.Allocator;
 
 pub const OpCode = enum(u8) { op_return, constant, negate, add, subtract, multiply, divide };
 
+pub const ChunkError = error{TooManyConstantsInOneChunk};
+
 /// A bytecode sequence.
 /// Initialize with `init`.
 /// This struct internally stores a `std.mem.Allocator` for memory management.
@@ -38,6 +40,10 @@ pub const Chunk = struct {
     /// Add a constant to the pool.
     /// Returns the index it was stored at in the pool.
     pub fn addConstant(self: *Self, val: value.Value) !u8 {
+        if (self.constants.items.len == 256) {
+            // Cannot add more constants
+            return ChunkError.TooManyConstantsInOneChunk;
+        }
         try self.constants.append(val);
         return @as(u8, @intCast(self.constants.items.len)) - 1;
     }
