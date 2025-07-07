@@ -88,7 +88,7 @@ const Parser = struct {
 
     fn number(self: *Self) CompileError!void {
         const value = try std.fmt.parseFloat(f64, self.previous.?.start[0..self.previous.?.length]);
-        try self.emitConstant(value);
+        try self.emitConstant(Value.number(value));
     }
 
     fn emitConstant(self: *Self, constant: Value) CompileError!void {

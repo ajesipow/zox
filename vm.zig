@@ -28,7 +28,7 @@ pub const VM = struct {
     const Self = @This();
 
     pub fn init(allocator: Allocator) Self {
-        const stack = [_]Value{0} ** stackMax;
+        const stack: [stackMax]Value = undefined;
         return Self{
             .allocator = allocator,
             .stack = stack,
@@ -93,24 +93,24 @@ pub const VM = struct {
                 },
                 OpCode.negate => {
                     if (self.pop()) |value| {
-                        try self.push(-value);
+                        try self.push(Value.number(-value.as_number().?));
                     }
                 },
                 OpCode.add => {
                     const lhs, const rhs = self.binary_operands();
-                    try self.push(lhs + rhs);
+                    try self.push(Value.number(lhs.as_number().? + rhs.as_number().?));
                 },
                 OpCode.subtract => {
                     const lhs, const rhs = self.binary_operands();
-                    try self.push(lhs - rhs);
+                    try self.push(Value.number(lhs.as_number().? - rhs.as_number().?));
                 },
                 OpCode.multiply => {
                     const lhs, const rhs = self.binary_operands();
-                    try self.push(lhs * rhs);
+                    try self.push(Value.number(lhs.as_number().? * rhs.as_number().?));
                 },
                 OpCode.divide => {
                     const lhs, const rhs = self.binary_operands();
-                    try self.push(lhs / rhs);
+                    try self.push(Value.number(lhs.as_number().? / rhs.as_number().?));
                 },
             }
         }
