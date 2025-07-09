@@ -10,7 +10,7 @@ const compiler = @import("compiler.zig");
 const Allocator = std.mem.Allocator;
 
 pub const InterpreterError = compiler.CompileError || RunTimeError;
-pub const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow };
+pub const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow, OperandMustBeNumber };
 
 const stackMax = 256;
 
@@ -20,19 +20,16 @@ pub const VM = struct {
     chunk: ?Chunk = null,
     // The instruction pointer to keep track of which instruction to execute next
     ip: ?[*]const u8 = null,
-    stack: [stackMax]Value,
+    stack: [stackMax]Value = undefined,
     // Index into the stack, pointing **past** the last element.
     // Not using a pointer to `stack` as that would be invalid if `Self` is moved.
-    stack_top: u8,
+    stack_top: u8 = 0,
 
     const Self = @This();
 
     pub fn init(allocator: Allocator) Self {
-        const stack: [stackMax]Value = undefined;
         return Self{
             .allocator = allocator,
-            .stack = stack,
-            .stack_top = 0,
         };
     }
 
@@ -141,5 +138,17 @@ pub const VM = struct {
         }
         self.stack_top -= 1;
         return self.stack[self.stack_top];
+    }
+
+    /// Returns a value from the stack without popping.
+    /// `distance` corresponds to how far down from the stack to look.
+    /// A `distance` of `0` is the top.
+    /// Returns `null` if the stack is empty or `distance` tries to reach too far down
+    /// the stack.
+    fn peek(self: *Self, distance: u8) ?Value {
+        if (self.stack_top == 0 or distance >= self.stack_top - 1) {
+            return null;
+        }
+        return self.stack[self.stack_top - distance - 1];
     }
 };

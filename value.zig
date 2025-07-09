@@ -15,7 +15,7 @@ pub const Value = union(ValueType) {
     pub fn as_bool(self: Self) ?bool {
         return switch (self) {
             ._bool => |v| v,
-            else => null
+            else => null,
         };
     }
 
@@ -26,7 +26,7 @@ pub const Value = union(ValueType) {
     pub fn as_number(self: Self) ?f64 {
         return switch (self) {
             ._number => |v| v,
-            else => null
+            else => null,
         };
     }
 
@@ -34,13 +34,12 @@ pub const Value = union(ValueType) {
         return Self{.nil};
     }
 
-    pub fn is_nil(self: *Self) bool {
+    pub fn is_nil(self: Self) bool {
         return switch (self) {
             ._nil => true,
-            else => false
+            else => false,
         };
     }
-
 };
 
 /// Possible types of values.

@@ -71,7 +71,7 @@ test "adding multiple instructions and constants works" {
     var bytecode = Chunk.init(allocator);
     defer bytecode.deinit();
 
-    const constant_offset = try bytecode.addConstant(1.2);
+    const constant_offset = try bytecode.addConstant(value.Value.number(1.2));
     try bytecode.append(@intFromEnum(OpCode.constant), 123);
     try bytecode.append(constant_offset, 123);
 
@@ -80,7 +80,7 @@ test "adding multiple instructions and constants works" {
     try expect(std.mem.eql(u8, bytecode.code.items, expected_code[0..]));
 
     try expect(bytecode.constants.items.len == 1);
-    try expect(bytecode.constants.items[0] == 1.2);
+    try expect(bytecode.constants.items[0].as_number().? == 1.2);
 
     const expected_line_numbers = [_]u32{ 123, 123, 123 };
     try expect(std.mem.eql(u32, bytecode.line_numbers.items, expected_line_numbers[0..]));

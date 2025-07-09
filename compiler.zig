@@ -17,10 +17,7 @@ pub const CompileError = ChunkError || error{ todo, UnknownPrecedence, ExpectExp
 
 pub fn compile(source: [*:0]const u8, chunk: *Chunk) !void {
     var parser = Parser.init(source, chunk);
-    parser.advance();
-    try parser.expression();
-    parser.consume(._eof, "Expect end of expression");
-    try parser.endCompiler();
+    try parser.parse();
     if (parser.hadError) {
         return CompileError.todo;
     }
@@ -42,6 +39,13 @@ const Parser = struct {
             .scanner = scanner,
             .compiling_chunk = chunk,
         };
+    }
+
+    fn parse(self: *Self) !void {
+        self.advance();
+        try self.expression();
+        self.consume(._eof, "Expect end of expression");
+        try self.endCompiler();
     }
 
     fn advance(self: *Self) void {
@@ -257,4 +261,48 @@ fn buildRules() [std.meta.fields(TokenType).len]ParseRule {
     };
 
     return table;
+}
+
+test "parse some arithmetics" {
+    const source = "1 + 2 * ( 3 - 4) / -5";
+    const alloc = std.testing.allocator;
+    const expect = std.testing.expect;
+    var chunk = Chunk.init(alloc);
+    defer chunk.deinit();
+    var parser = Parser.init(source, &chunk);
+    try parser.parse();
+
+    const expected_code = [_]u8{
+        @intFromEnum(OpCode.constant),
+        0, // the index of the constant `1` in the constant pool
+        @intFromEnum(OpCode.constant),
+        1, // the index of the constant `2` in the constant pool
+        @intFromEnum(OpCode.constant),
+        2, // the index of the constant `3` in the constant pool
+        @intFromEnum(OpCode.constant),
+        3, // the index of the constant `4` in the constant pool
+        @intFromEnum(OpCode.subtract),
+        @intFromEnum(OpCode.multiply),
+        @intFromEnum(OpCode.constant),
+        4, // the index of the constant `5` in the constant pool
+        @intFromEnum(OpCode.negate),
+        @intFromEnum(OpCode.divide),
+        @intFromEnum(OpCode.add),
+        @intFromEnum(OpCode.op_return),
+    };
+    const expected_constants = [_]Value{
+        Value.number(1),
+        Value.number(2),
+        Value.number(3),
+        Value.number(4),
+        Value.number(5),
+    };
+    try std.testing.expect(std.mem.eql(u8, chunk.code.items, &expected_code));
+    for (expected_constants, chunk.constants.items) |val_exp_const, val_const| {
+        switch (val_const) {
+            ._bool => |value| try expect(value == val_exp_const.as_bool().?),
+            ._number => |value| try expect(value == val_exp_const.as_number().?),
+            ._nil => try expect(val_exp_const.is_nil()),
+        }
+    }
 }
