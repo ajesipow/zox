@@ -40,6 +40,25 @@ pub const Value = union(ValueType) {
             else => false,
         };
     }
+
+    pub fn is_falsey(self: Self) bool {
+        return switch (self) {
+            ._nil => true,
+            ._bool => |b| !b,
+            else => false,
+        };
+    }
+
+    pub fn eql(a: Self, b: Self) bool {
+        if (@as(ValueType, a) != @as(ValueType, b)) {
+            return false;
+        }
+        return switch (a) {
+            ._bool => |a_bool| a_bool == b.as_bool().?,
+            ._number => |a_number| a_number == b.as_number().?,
+            ._nil => true,
+        };
+    }
 };
 
 /// Possible types of values.

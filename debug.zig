@@ -59,6 +59,18 @@ pub fn disassembleInstruction(chunk: *const Chunk, offset: usize) usize {
         OpCode._false => {
             return simpleInstruction("OP_FALSE", offset);
         },
+        OpCode.not => {
+            return simpleInstruction("OP_NOT", offset);
+        },
+        OpCode.equal => {
+            return simpleInstruction("OP_EQUAL", offset);
+        },
+        OpCode.greater => {
+            return simpleInstruction("OP_GREATER", offset);
+        },
+        OpCode.less => {
+            return simpleInstruction("OP_LESS", offset);
+        },
     }
 }
 

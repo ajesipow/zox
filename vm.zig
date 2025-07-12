@@ -76,56 +76,77 @@ pub const VM = struct {
                 return RunTimeError.Unknown_opcode;
             };
             switch (op_code) {
-                OpCode.op_return => {
+                .op_return => {
                     val.printValue(self.pop().?);
                     std.debug.print("\n", .{});
                     return;
                 },
-                OpCode.constant => {
+                .constant => {
                     const constant_ref = self.read_byte();
                     const constant: val.Value = self.chunk.?.constants.items[constant_ref];
                     try self.push(constant);
                     val.printValue(constant);
                     std.debug.print("\n", .{});
                 },
-                OpCode.negate => {
+                .negate => {
                     // Maybe peek first instead of directly popping?
                     const number = self.pop().?.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(-number));
                 },
-                OpCode.add => {
+                .add => {
                     const lhs, const rhs = self.binary_operands();
                     const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number + rhs_number));
                 },
-                OpCode.subtract => {
+                .subtract => {
                     const lhs, const rhs = self.binary_operands();
                     const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number - rhs_number));
                 },
-                OpCode.multiply => {
+                .multiply => {
                     const lhs, const rhs = self.binary_operands();
                     const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number * rhs_number));
                 },
-                OpCode.divide => {
+                .divide => {
                     const lhs, const rhs = self.binary_operands();
                     const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number / rhs_number));
                 },
-                OpCode.nil => {
+                .nil => {
                     try self.push(Value.nil());
                 },
-                OpCode._true => {
+                ._true => {
                     try self.push(Value.boolean(true));
                 },
-                OpCode._false => {
+                ._false => {
                     try self.push(Value.boolean(false));
                 },
+                .not => {
+                    const value = self.pop().?;
+                    try self.push(Value.boolean(value.is_falsey()));
+                },
+                .equal => {
+                    const a = self.pop().?;
+                    const b = self.pop().?;
+                    try self.push(Value.boolean(Value.eql( a, b)));
+                },
+                .greater => {
+                    const lhs, const rhs = self.binary_operands();
+                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    try self.push(Value.boolean(lhs_number > rhs_number));
+                },
+                .less => {
+                    const lhs, const rhs = self.binary_operands();
+                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    try self.push(Value.boolean(lhs_number < rhs_number));
+                }
             }
         }
     }

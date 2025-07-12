@@ -119,6 +119,7 @@ const Parser = struct {
         try self.parsePrecedence(.unary);
         switch (operator_type) {
             .minus => try self.emitByte(@intFromEnum(OpCode.negate)),
+            .bang => try self.emitByte(@intFromEnum(OpCode.not)),
             else => unreachable,
         }
     }
@@ -137,6 +138,12 @@ const Parser = struct {
             .minus => try self.emitByte(@intFromEnum(OpCode.subtract)),
             .star => try self.emitByte(@intFromEnum(OpCode.multiply)),
             .slash => try self.emitByte(@intFromEnum(OpCode.divide)),
+            .bang_equal => try self.emitBytes(@intFromEnum(OpCode.equal), @intFromEnum(OpCode.not)),
+            .equal_equal => try self.emitByte(@intFromEnum(OpCode.equal)),
+            .greater => try self.emitByte(@intFromEnum(OpCode.greater)),
+            .greater_equal => try self.emitBytes(@intFromEnum(OpCode.less), @intFromEnum(OpCode.not)),
+            .less => try self.emitByte(@intFromEnum(OpCode.less)),
+            .less_equal => try self.emitBytes(@intFromEnum(OpCode.greater), @intFromEnum(OpCode.not)),
             else => unreachable,
         }
     }
@@ -278,6 +285,33 @@ fn buildRules() [std.meta.fields(TokenType).len]ParseRule {
     };
     table[@intFromEnum(TokenType._nil)] = ParseRule{
         .prefix = Parser.literal,
+    };
+    table[@intFromEnum(TokenType.bang)] = ParseRule{
+        .prefix = Parser.unary,
+    };
+    table[@intFromEnum(TokenType.bang_equal)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .equality,
+    };
+    table[@intFromEnum(TokenType.equal_equal)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .equality,
+    };
+    table[@intFromEnum(TokenType.greater)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .comparison,
+    };
+    table[@intFromEnum(TokenType.greater_equal)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .comparison,
+    };
+    table[@intFromEnum(TokenType.less)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .comparison,
+    };
+    table[@intFromEnum(TokenType.less_equal)] = ParseRule{
+        .infix = Parser.binary,
+        .precedence = .comparison,
     };
 
     return table;
