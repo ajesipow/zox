@@ -1,9 +1,14 @@
 const std = @import("std");
+const object = @import("object.zig");
+const Obj = object.Obj;
+const ObjType = object.ObjType;
+const ObjString = object.ObjString;
 
 /// Built-in values
 pub const Value = union(ValueType) {
     _bool: bool,
     _number: f64,
+    _obj: *Obj,
     _nil,
 
     const Self = @This();
@@ -41,6 +46,24 @@ pub const Value = union(ValueType) {
         };
     }
 
+    pub fn obj(val: *Obj) Self {
+        return Self{ ._obj = val };
+    }
+
+    pub fn as_obj(self: Self) ?*Obj {
+        return switch (self) {
+            ._obj => |ob| ob,
+            else => null,
+        };
+    }
+
+    pub fn is_obj(self: Self) bool {
+        return switch (self) {
+            ._obj => true,
+            else => false,
+        };
+    }
+
     pub fn is_falsey(self: Self) bool {
         return switch (self) {
             ._nil => true,
@@ -56,6 +79,11 @@ pub const Value = union(ValueType) {
         return switch (a) {
             ._bool => |a_bool| a_bool == b.as_bool().?,
             ._number => |a_number| a_number == b.as_number().?,
+            ._obj => |ob| {
+                const a_str = ob.as_string().?;
+                const b_str = ob.as_string().?;
+                return a_str.len == b_str.len and std.mem.eql(u8, a_str.chars[0..a_str.len], b_str.chars[0..b_str.len]);
+            },
             ._nil => true,
         };
     }
@@ -65,6 +93,7 @@ pub const Value = union(ValueType) {
 pub const ValueType = enum {
     _bool,
     _number,
+    _obj,
     _nil,
 };
 
@@ -77,6 +106,9 @@ pub fn printValue(value: Value) void {
         },
         Value._number => {
             std.debug.print("{any}", .{value.as_number().?});
+        },
+        Value._obj => |ob| {
+            ob.print();
         },
         Value._nil => {
             std.debug.print("nil", .{});

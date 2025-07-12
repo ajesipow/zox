@@ -45,7 +45,7 @@ pub const VM = struct {
         var chunk = Chunk.init(self.allocator);
         defer chunk.deinit();
 
-        try compiler.compile(source, &chunk);
+        try compiler.compile(&self.allocator, source, &chunk);
 
         self.chunk = chunk;
         self.ip = self.chunk.?.code.items.ptr;
@@ -133,7 +133,7 @@ pub const VM = struct {
                 .equal => {
                     const a = self.pop().?;
                     const b = self.pop().?;
-                    try self.push(Value.boolean(Value.eql( a, b)));
+                    try self.push(Value.boolean(Value.eql(a, b)));
                 },
                 .greater => {
                     const lhs, const rhs = self.binary_operands();
@@ -146,7 +146,7 @@ pub const VM = struct {
                     const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.boolean(lhs_number < rhs_number));
-                }
+                },
             }
         }
     }

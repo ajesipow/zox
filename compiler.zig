@@ -1,10 +1,14 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const val = @import("value.zig");
 const Value = val.Value;
 const scn = @import("scanner.zig");
 const chk = @import("chunk.zig");
 const common = @import("common.zig");
 const debug = @import("debug.zig");
+const object = @import("object.zig");
+const ObjString = object.ObjString;
+
 const Chunk = chk.Chunk;
 const ChunkError = chk.ChunkError;
 const OpCode = chk.OpCode;
@@ -15,8 +19,8 @@ const Scanner = scn.Scanner;
 // TODO
 pub const CompileError = ChunkError || error{ todo, UnknownPrecedence, ExpectExpression, CannotEmitByte, InvalidCharacter, OutOfMemory };
 
-pub fn compile(source: [*:0]const u8, chunk: *Chunk) !void {
-    var parser = Parser.init(source, chunk);
+pub fn compile(allocator: *Allocator, source: [*:0]const u8, chunk: *Chunk) !void {
+    var parser = Parser.init(allocator, source, chunk);
     try parser.parse();
     if (parser.hadError) {
         return CompileError.todo;
@@ -24,6 +28,7 @@ pub fn compile(source: [*:0]const u8, chunk: *Chunk) !void {
 }
 
 const Parser = struct {
+    allocator: *Allocator,
     scanner: Scanner,
     compiling_chunk: *Chunk,
     current: ?Token = null,
@@ -33,9 +38,10 @@ const Parser = struct {
 
     const Self = @This();
 
-    fn init(source: [*:0]const u8, chunk: *Chunk) Self {
+    fn init(allocator: *Allocator, source: [*:0]const u8, chunk: *Chunk) Self {
         const scanner = scn.Scanner.init(source);
         return Self{
+            .allocator = allocator,
             .scanner = scanner,
             .compiling_chunk = chunk,
         };
@@ -157,6 +163,13 @@ const Parser = struct {
             ._nil => try self.emitByte(@intFromEnum(OpCode.nil)),
             else => unreachable,
         }
+    }
+
+    fn string(self: *Self) CompileError!void {
+        const prev_token = self.previous.?;
+        // +1 and -2 to remove the quotes
+        const str = try ObjString.copyString(self.allocator, prev_token.start + 1, prev_token.length - 2);
+        try self.emitConstant(Value.obj(@ptrCast(str)));
     }
 
     fn parsePrecedence(self: *Self, precedence: Precedence) !void {
@@ -312,6 +325,9 @@ fn buildRules() [std.meta.fields(TokenType).len]ParseRule {
     table[@intFromEnum(TokenType.less_equal)] = ParseRule{
         .infix = Parser.binary,
         .precedence = .comparison,
+    };
+    table[@intFromEnum(TokenType.string)] = ParseRule{
+        .prefix = Parser.string,
     };
 
     return table;
