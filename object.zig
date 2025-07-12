@@ -33,7 +33,7 @@ pub const Obj = struct {
         switch (self.type) {
             .string => {
                 std.debug.print("{s}", .{self.as_cstring().?});
-            }
+            },
         }
     }
 };
@@ -49,6 +49,14 @@ pub const ObjString = extern struct {
     len: usize,
 
     const Self = @This();
+
+    pub fn takeString(allocator: *Allocator, str: []const u8) !*Self {
+        var obj = try allocator.alloc(Self, 1);
+        obj[0].obj = Obj{ .type = .string };
+        obj[0].chars = str.ptr;
+        obj[0].len = str.len;
+        return &obj[0];
+    }
 
     pub fn copyString(allocator: *Allocator, start: [*:0]const u8, length: usize) !*Self {
         return Self.allocateString(allocator, start, length);

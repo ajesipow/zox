@@ -10,7 +10,7 @@ const compiler = @import("compiler.zig");
 const Allocator = std.mem.Allocator;
 
 pub const InterpreterError = compiler.CompileError || RunTimeError;
-pub const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow, OperandMustBeNumber };
+pub const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow, OperandMustBeNumber, OperandMustBeNumberOrString };
 
 const stackMax = 256;
 
@@ -94,10 +94,19 @@ pub const VM = struct {
                     try self.push(Value.number(-number));
                 },
                 .add => {
-                    const lhs, const rhs = self.binary_operands();
-                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
-                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
-                    try self.push(Value.number(lhs_number + rhs_number));
+                    if (self.peek(0).?.is_string() and self.peek(1).?.is_string()) {
+                        const b = self.pop().?;
+                        const a = self.pop().?;
+                        const concat = try Value.concatenate(&self.allocator, a, b);
+                        try self.push(concat);
+                    } else if (self.peek(0).?.is_number() and self.peek(1).?.is_number()) {
+                        const lhs, const rhs = self.binary_operands();
+                        const lhs_number = lhs.as_number().?;
+                        const rhs_number = rhs.as_number().?;
+                        try self.push(Value.number(lhs_number + rhs_number));
+                    } else {
+                        return RunTimeError.OperandMustBeNumberOrString;
+                    }
                 },
                 .subtract => {
                     const lhs, const rhs = self.binary_operands();
@@ -184,7 +193,7 @@ pub const VM = struct {
     /// Returns `null` if the stack is empty or `distance` tries to reach too far down
     /// the stack.
     fn peek(self: *Self, distance: u8) ?Value {
-        if (self.stack_top == 0 or distance >= self.stack_top - 1) {
+        if (self.stack_top == 0 or distance > self.stack_top - 1) {
             return null;
         }
         return self.stack[self.stack_top - distance - 1];

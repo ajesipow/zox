@@ -1,4 +1,5 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const object = @import("object.zig");
 const Obj = object.Obj;
 const ObjType = object.ObjType;
@@ -35,6 +36,13 @@ pub const Value = union(ValueType) {
         };
     }
 
+    pub fn is_number(self: Self) bool {
+        return switch (self) {
+            ._number => true,
+            else => false,
+        };
+    }
+
     pub fn nil() Self {
         return Self._nil;
     }
@@ -64,12 +72,34 @@ pub const Value = union(ValueType) {
         };
     }
 
+    pub fn is_string(self: Self) bool {
+        return switch (self) {
+            ._obj => |ob| ob.*.is_string(),
+            else => false,
+        };
+    }
+
     pub fn is_falsey(self: Self) bool {
         return switch (self) {
             ._nil => true,
             ._bool => |b| !b,
             else => false,
         };
+    }
+
+    /// Concatenates two Values, invariant is that both are strings.
+    pub fn concatenate(allocator: *Allocator, a: Self, b: Self) !Self {
+        const a_str = a._obj.as_string().?;
+        const b_str = b._obj.as_string().?;
+        const a_str_len = a_str.*.len;
+        const b_str_len = b_str.*.len;
+        const combined_length = a_str_len + b_str_len;
+        const concat_str = try allocator.alloc(u8, combined_length);
+        @memcpy(concat_str[0..a_str_len], a_str.*.chars[0..a_str_len]);
+        @memcpy(concat_str[a_str_len..combined_length], b_str.*.chars[0..b_str_len]);
+
+        const str = try ObjString.takeString(allocator, concat_str);
+        return Self.obj(@ptrCast(str));
     }
 
     pub fn eql(a: Self, b: Self) bool {
