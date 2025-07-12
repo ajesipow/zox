@@ -50,6 +50,15 @@ pub fn disassembleInstruction(chunk: *const Chunk, offset: usize) usize {
         OpCode.divide => {
             return simpleInstruction("OP_DIVIDE", offset);
         },
+        OpCode.nil => {
+            return simpleInstruction("OP_NIL", offset);
+        },
+        OpCode._true => {
+            return simpleInstruction("OP_TRUE", offset);
+        },
+        OpCode._false => {
+            return simpleInstruction("OP_FALSE", offset);
+        },
     }
 }
 

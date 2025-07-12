@@ -31,7 +31,7 @@ pub const Value = union(ValueType) {
     }
 
     pub fn nil() Self {
-        return Self{.nil};
+        return Self._nil;
     }
 
     pub fn is_nil(self: Self) bool {
@@ -51,6 +51,16 @@ pub const ValueType = enum {
 
 pub const ValueArray = std.ArrayList(Value);
 
-pub fn printValue(value: ?Value) void {
-    std.debug.print("{any}", .{value});
+pub fn printValue(value: Value) void {
+    switch (value) {
+        Value._bool => {
+            std.debug.print("{any}", .{value.as_bool().?});
+        },
+        Value._number => {
+            std.debug.print("{any}", .{value.as_number().?});
+        },
+        Value._nil => {
+            std.debug.print("nil", .{});
+        },
+    }
 }

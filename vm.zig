@@ -77,7 +77,7 @@ pub const VM = struct {
             };
             switch (op_code) {
                 OpCode.op_return => {
-                    val.printValue(self.pop());
+                    val.printValue(self.pop().?);
                     std.debug.print("\n", .{});
                     return;
                 },
@@ -90,32 +90,41 @@ pub const VM = struct {
                 },
                 OpCode.negate => {
                     // Maybe peek first instead of directly popping?
-                    const number = self.pop().?.as_number() orelse RunTimeError.OperandMustBeNumber;
+                    const number = self.pop().?.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(-number));
                 },
                 OpCode.add => {
                     const lhs, const rhs = self.binary_operands();
-                    const lhs_number = lhs.as_number() orelse RunTimeError.OperandMustBeNumber;
-                    const rhs_number = rhs.as_number() orelse RunTimeError.OperandMustBeNumber;
+                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number + rhs_number));
                 },
                 OpCode.subtract => {
                     const lhs, const rhs = self.binary_operands();
-                    const lhs_number = lhs.as_number() orelse RunTimeError.OperandMustBeNumber;
-                    const rhs_number = rhs.as_number() orelse RunTimeError.OperandMustBeNumber;
+                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number - rhs_number));
                 },
                 OpCode.multiply => {
                     const lhs, const rhs = self.binary_operands();
-                    const lhs_number = lhs.as_number() orelse RunTimeError.OperandMustBeNumber;
-                    const rhs_number = rhs.as_number() orelse RunTimeError.OperandMustBeNumber;
+                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number * rhs_number));
                 },
                 OpCode.divide => {
                     const lhs, const rhs = self.binary_operands();
-                    const lhs_number = lhs.as_number() orelse RunTimeError.OperandMustBeNumber;
-                    const rhs_number = rhs.as_number() orelse RunTimeError.OperandMustBeNumber;
+                    const lhs_number = lhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
+                    const rhs_number = rhs.as_number() orelse return RunTimeError.OperandMustBeNumber;
                     try self.push(Value.number(lhs_number / rhs_number));
+                },
+                OpCode.nil => {
+                    try self.push(Value.nil());
+                },
+                OpCode._true => {
+                    try self.push(Value.boolean(true));
+                },
+                OpCode._false => {
+                    try self.push(Value.boolean(false));
                 },
             }
         }

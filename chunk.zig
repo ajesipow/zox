@@ -2,7 +2,7 @@ const std = @import("std");
 const value = @import("value.zig");
 const Allocator = std.mem.Allocator;
 
-pub const OpCode = enum(u8) { op_return, constant, negate, add, subtract, multiply, divide };
+pub const OpCode = enum(u8) { op_return, constant, nil, _true, _false, negate, add, subtract, multiply, divide };
 
 pub const ChunkError = error{TooManyConstantsInOneChunk};
 

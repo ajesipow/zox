@@ -141,6 +141,17 @@ const Parser = struct {
         }
     }
 
+    fn literal(self: *Self) CompileError!void {
+        const operator_type = self.previous.?.type;
+
+        switch (operator_type) {
+            ._false => try self.emitByte(@intFromEnum(OpCode._false)),
+            ._true => try self.emitByte(@intFromEnum(OpCode._true)),
+            ._nil => try self.emitByte(@intFromEnum(OpCode.nil)),
+            else => unreachable,
+        }
+    }
+
     fn parsePrecedence(self: *Self, precedence: Precedence) !void {
         self.advance();
         const rule = ParseRule.getRule(self.previous.?.type);
@@ -258,6 +269,15 @@ fn buildRules() [std.meta.fields(TokenType).len]ParseRule {
     };
     table[@intFromEnum(TokenType.number)] = ParseRule{
         .prefix = Parser.number,
+    };
+    table[@intFromEnum(TokenType._false)] = ParseRule{
+        .prefix = Parser.literal,
+    };
+    table[@intFromEnum(TokenType._true)] = ParseRule{
+        .prefix = Parser.literal,
+    };
+    table[@intFromEnum(TokenType._nil)] = ParseRule{
+        .prefix = Parser.literal,
     };
 
     return table;
