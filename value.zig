@@ -3,6 +3,7 @@ const Allocator = std.mem.Allocator;
 const object = @import("object.zig");
 const Obj = object.Obj;
 const ObjType = object.ObjType;
+const ObjHead = object.ObjHead;
 const ObjString = object.ObjString;
 
 /// Built-in values
@@ -88,7 +89,8 @@ pub const Value = union(ValueType) {
     }
 
     /// Concatenates two Values, invariant is that both are strings.
-    pub fn concatenate(allocator: *Allocator, a: Self, b: Self) !Self {
+    /// Needs to keep track of allocated objects and therefore takes a pointer to the next allocated object.
+    pub fn concatenate(allocator: *Allocator, a: Self, b: Self, obj_head: *ObjHead) !Self {
         const a_str = a._obj.as_string().?;
         const b_str = b._obj.as_string().?;
         const a_str_len = a_str.*.len;
@@ -98,7 +100,7 @@ pub const Value = union(ValueType) {
         @memcpy(concat_str[0..a_str_len], a_str.*.chars[0..a_str_len]);
         @memcpy(concat_str[a_str_len..combined_length], b_str.*.chars[0..b_str_len]);
 
-        const str = try ObjString.takeString(allocator, concat_str);
+        const str = try ObjString.takeString(allocator, concat_str, obj_head);
         return Self.obj(@ptrCast(str));
     }
 

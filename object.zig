@@ -1,11 +1,31 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// TODO
+pub const ObjHead = struct {
+    head: ?*Obj = null,
+};
+
 /// A wrapper struct for holding various kinds of objects
-pub const Obj = struct {
+pub const Obj = extern struct {
     type: ObjType,
+    // Pointer to the next Obj to form an intrusive linked list to track allocations
+    next: ?*Self = null,
 
     const Self = @This();
+
+    /// Allocates a new object of the specified type `T` which is expected to be a type
+    /// that constains an `Obj` itself, such as `ObjString`.
+    /// and keeps track of the previously allocated object.
+    pub fn init(allocator: *Allocator, T: type, head: *ObjHead) !*T {
+        // TODO add assertion that `T` is extern
+        const obj_t = try allocator.create(T);
+        // Cast the pointer to `T` as `Self` and
+        const obj: *Self = @ptrCast(obj_t);
+        obj.* = Self{ .type = .string, .next = head.*.head };
+        head.*.head = @ptrCast(obj);
+        return @ptrCast(obj_t);
+    }
 
     pub fn is_string(self: *Self) bool {
         return self.is_obj_type(.string);
@@ -50,26 +70,24 @@ pub const ObjString = extern struct {
 
     const Self = @This();
 
-    pub fn takeString(allocator: *Allocator, str: []const u8) !*Self {
-        var obj = try allocator.alloc(Self, 1);
-        obj[0].obj = Obj{ .type = .string };
-        obj[0].chars = str.ptr;
-        obj[0].len = str.len;
-        return &obj[0];
+    pub fn takeString(allocator: *Allocator, str: []const u8, head: *ObjHead) !*Self {
+        const self = try Obj.init(allocator, Self, head);
+        self.*.chars = str.ptr;
+        self.*.len = str.len;
+        return self;
     }
 
-    pub fn copyString(allocator: *Allocator, start: [*:0]const u8, length: usize) !*Self {
-        return Self.allocateString(allocator, start, length);
+    pub fn copyString(allocator: *Allocator, start: [*:0]const u8, length: usize, head: *ObjHead) !*Self {
+        return Self.allocateString(allocator, start, length, head);
     }
 
-    fn allocateString(allocator: *Allocator, start: [*:0]const u8, length: usize) !*Self {
+    fn allocateString(allocator: *Allocator, start: [*:0]const u8, length: usize, head: *ObjHead) !*Self {
         const str = try allocator.alloc(u8, length);
         @memcpy(str, start[0..]);
 
-        var obj = try allocator.alloc(Self, 1);
-        obj[0].obj = Obj{ .type = .string };
-        obj[0].chars = str.ptr;
-        obj[0].len = str.len;
-        return &obj[0];
+        const self = try Obj.init(allocator, Self, head);
+        self.*.chars = str.ptr;
+        self.*.len = str.len;
+        return self;
     }
 };

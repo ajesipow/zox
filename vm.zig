@@ -1,4 +1,5 @@
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const chk = @import("chunk.zig");
 const Chunk = chk.Chunk;
 const OpCode = chk.OpCode;
@@ -7,7 +8,9 @@ const Value = val.Value;
 const common = @import("common.zig");
 const debug = @import("debug.zig");
 const compiler = @import("compiler.zig");
-const Allocator = std.mem.Allocator;
+const obj = @import("object.zig");
+const Obj = obj.Obj;
+const ObjHead = obj.ObjHead;
 
 pub const InterpreterError = compiler.CompileError || RunTimeError;
 pub const RunTimeError = error{ Stack_overflow, Unknown_opcode, Overflow, OperandMustBeNumber, OperandMustBeNumberOrString };
@@ -24,13 +27,24 @@ pub const VM = struct {
     // Index into the stack, pointing **past** the last element.
     // Not using a pointer to `stack` as that would be invalid if `Self` is moved.
     stack_top: u8 = 0,
+    // Head of the intrusive linked list of allocated objects
+    objects: ObjHead,
 
     const Self = @This();
 
     pub fn init(allocator: Allocator) Self {
         return Self{
             .allocator = allocator,
+            .objects = ObjHead{},
         };
+    }
+
+    pub fn deinit(self: Self) void {
+        var object = self.objects.head;
+        while (object) |ob| {
+            const next = ob.*.next;
+            object = next;
+        }
     }
 
     /// Reads the next byte from the bytecode
@@ -45,7 +59,7 @@ pub const VM = struct {
         var chunk = Chunk.init(self.allocator);
         defer chunk.deinit();
 
-        try compiler.compile(&self.allocator, source, &chunk);
+        try compiler.compile(&self.allocator, source, &chunk, &self.objects);
 
         self.chunk = chunk;
         self.ip = self.chunk.?.code.items.ptr;
@@ -97,7 +111,7 @@ pub const VM = struct {
                     if (self.peek(0).?.is_string() and self.peek(1).?.is_string()) {
                         const b = self.pop().?;
                         const a = self.pop().?;
-                        const concat = try Value.concatenate(&self.allocator, a, b);
+                        const concat = try Value.concatenate(&self.allocator, a, b, &self.objects);
                         try self.push(concat);
                     } else if (self.peek(0).?.is_number() and self.peek(1).?.is_number()) {
                         const lhs, const rhs = self.binary_operands();

@@ -7,7 +7,9 @@ const chk = @import("chunk.zig");
 const common = @import("common.zig");
 const debug = @import("debug.zig");
 const object = @import("object.zig");
+const Obj = object.Obj;
 const ObjString = object.ObjString;
+const ObjHead = object.ObjHead;
 
 const Chunk = chk.Chunk;
 const ChunkError = chk.ChunkError;
@@ -19,8 +21,8 @@ const Scanner = scn.Scanner;
 // TODO
 pub const CompileError = ChunkError || error{ todo, UnknownPrecedence, ExpectExpression, CannotEmitByte, InvalidCharacter, OutOfMemory };
 
-pub fn compile(allocator: *Allocator, source: [*:0]const u8, chunk: *Chunk) !void {
-    var parser = Parser.init(allocator, source, chunk);
+pub fn compile(allocator: *Allocator, source: [*:0]const u8, chunk: *Chunk, object_head: *ObjHead) !void {
+    var parser = Parser.init(allocator, source, chunk, object_head);
     try parser.parse();
     if (parser.hadError) {
         return CompileError.todo;
@@ -34,16 +36,18 @@ const Parser = struct {
     current: ?Token = null,
     previous: ?Token = null,
     hadError: bool = false,
+    object_head: *ObjHead,
     // TODO panic mode?, reset on synchronization point (p.310)
 
     const Self = @This();
 
-    fn init(allocator: *Allocator, source: [*:0]const u8, chunk: *Chunk) Self {
+    fn init(allocator: *Allocator, source: [*:0]const u8, chunk: *Chunk, object_head: *ObjHead) Self {
         const scanner = scn.Scanner.init(source);
         return Self{
             .allocator = allocator,
             .scanner = scanner,
             .compiling_chunk = chunk,
+            .object_head = object_head,
         };
     }
 
@@ -168,7 +172,7 @@ const Parser = struct {
     fn string(self: *Self) CompileError!void {
         const prev_token = self.previous.?;
         // +1 and -2 to remove the quotes
-        const str = try ObjString.copyString(self.allocator, prev_token.start + 1, prev_token.length - 2);
+        const str = try ObjString.copyString(self.allocator, prev_token.start + 1, prev_token.length - 2, self.object_head);
         try self.emitConstant(Value.obj(@ptrCast(str)));
     }
 
